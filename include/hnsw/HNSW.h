@@ -30,7 +30,7 @@ class HNSW {
     std::unique_ptr<uint8_t[]> upper_neighbors_countsPtr;
     std::unique_ptr<uint32_t[]> upper_neighborsPtr;
     std::unique_ptr<uint8_t[]> layer0_countsPtr;
-    std::unique_ptr<uint32_t[]> layer0_neighborsPtr;
+    AlignedUniquePtr<uint32_t> layer0_neighborsPtr;
     AlignedUniquePtr<float> embeddingsPtr;
 
 

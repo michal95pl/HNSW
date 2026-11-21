@@ -19,8 +19,8 @@ HNSW::HNSW() :
     upper_neighbors_countsPtr(std::make_unique<uint8_t[]>(HNSW_SIZE * HNSW_MAX_LEVEL)),
     upper_neighborsPtr(std::make_unique<uint32_t[]>(HNSW_MAX_LEVEL * HNSW_SIZE * M)),
     layer0_countsPtr(std::make_unique<uint8_t[]>(HNSW_SIZE)),
-    layer0_neighborsPtr(std::make_unique<uint32_t[]>(HNSW_SIZE * M * 2)),
-    embeddingsPtr(make_aligned_array<float>(HNSW_SIZE * EMB_DIM)),
+    layer0_neighborsPtr(make_hugepage_array<uint32_t>(HNSW_SIZE * M * 2)),
+    embeddingsPtr(make_hugepage_array<float>(HNSW_SIZE * EMB_DIM)),
     layer0_neighborsView(layer0_neighborsPtr.get()),
     upper_layer_neighborsView(upper_neighborsPtr.get()),
     upper_neighbors_countsView(upper_neighbors_countsPtr.get()),
@@ -148,12 +148,13 @@ void HNSW::addPoint(const uint64_t externalID, const float* embedding, const uin
             if (neighborCount < maxM) {
                 neighborConnections[neighborCount++] = newNodeID;
             } else {
-                std::vector neighbor_candidates(neighborConnections, neighborConnections + neighborCount);
-                neighbor_candidates.push_back(newNodeID);
+                std::array<uint32_t, M * 2 + 1> neighbor_candidates{};
+                std::memcpy(neighbor_candidates.data(), neighborConnections, neighborCount * sizeof(uint32_t));
+                neighbor_candidates[neighborCount] = newNodeID;
 
                 const uint16_t new_neighbor_count = select_neighbors_heuristic(
                     neighborID,
-                    std::span(neighbor_candidates.data(), neighbor_candidates.size()),
+                    std::span(neighbor_candidates.data(), neighborCount + 1),
                     std::span(neighborConnections, maxM),
                     maxM,
                     true

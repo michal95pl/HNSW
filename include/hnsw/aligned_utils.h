@@ -2,14 +2,14 @@
 // Created by michal on 11.05.2026.
 //
 
-#ifndef HNSW_ALIGNEDUTILS_H
-#define HNSW_ALIGNEDUTILS_H
+#pragma once
 
 #include <new>
 #include <bit>
 #include <cstdlib>
 #include <memory>
 #include <vector>
+#include <sys/mman.h>
 
 template <typename T, std::size_t Alignment>
     requires (Alignment >= alignof(T)) && (std::has_single_bit(Alignment))
@@ -43,25 +43,37 @@ template <typename T, std::size_t Alignment>
         template <typename U> struct rebind { using other = AlignedAllocator<U, Alignment>; };
     };
 
-    using AlignedVector = std::vector<float, AlignedAllocator<float, 64>>;
+using AlignedVector = std::vector<float, AlignedAllocator<float, 64>>;
 
-    struct AlignedFree {
-        void operator()(void* p) const { std::free(p); }
-    };
+struct AlignedFree {
+    void operator()(void* p) const { std::free(p); }
+};
 
-    template <typename T>
-    using AlignedUniquePtr = std::unique_ptr<T[], AlignedFree>;
+template <typename T>
+using AlignedUniquePtr = std::unique_ptr<T[], AlignedFree>;
 
-    template <typename T>
-    AlignedUniquePtr<T> make_aligned_array(const size_t count, const size_t alignment = 64) {
-        const size_t size = count * sizeof(T);
+template <typename T>
+AlignedUniquePtr<T> make_aligned_array(const size_t count, const size_t alignment = 64) {
+    const size_t size = count * sizeof(T);
 
-        const size_t padded_size = (size + alignment - 1) & ~(alignment - 1);
+    const size_t padded_size = (size + alignment - 1) & ~(alignment - 1);
 
-        void* ptr = std::aligned_alloc(alignment, padded_size);
-        if (!ptr) throw std::bad_alloc();
+    void* ptr = std::aligned_alloc(alignment, padded_size);
+    if (!ptr) throw std::bad_alloc();
 
-        return AlignedUniquePtr<T>(static_cast<T*>(ptr));
-    }
+    return AlignedUniquePtr<T>(static_cast<T*>(ptr));
+}
 
-#endif
+template <typename T>
+AlignedUniquePtr<T> make_hugepage_array(const size_t count) {
+    constexpr size_t HUGE_PAGE_SIZE = 2 * 1024 * 1024; // 2 MB
+    const size_t size = count * sizeof(T);
+    const size_t padded_size = (size + HUGE_PAGE_SIZE - 1) & ~(HUGE_PAGE_SIZE - 1);
+
+    void* ptr = std::aligned_alloc(HUGE_PAGE_SIZE, padded_size);
+    if (!ptr) throw std::bad_alloc();
+
+    madvise(ptr, padded_size, MADV_HUGEPAGE);
+
+    return AlignedUniquePtr<T>(static_cast<T*>(ptr));
+}
