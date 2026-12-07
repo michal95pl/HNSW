@@ -22,6 +22,7 @@ set(HNSW_IO_SOURCES
 
 set(HNSW_BENCHMARK_SOURCES
         src/hnsw/HNSW_benchmark.cpp
+        include/hnsw/spinlock.h
 )
 
 add_library(hnsw_lib STATIC

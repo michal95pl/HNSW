@@ -7,7 +7,7 @@
 #include <string>
 #include <hnsw/HNSW.h>
 
-static constexpr uint32_t batchSize = 1000;
+static constexpr uint32_t batchSize = 16384;
 
 void loadVectorsToHNSW(HNSW &hnsw, const std::string &file);
 

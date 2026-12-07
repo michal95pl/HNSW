@@ -11,7 +11,6 @@
 #include <iostream>
 
 void loadVectorsToHNSW(HNSW &hnsw, const std::string &file) {
-
     std::vector<AlignedVector> batch(batchSize);
     VectorDatasetLoader dataLoader(file);
 
@@ -19,12 +18,22 @@ void loadVectorsToHNSW(HNSW &hnsw, const std::string &file) {
     uint64_t vecNum = 0;
 
     while (dataLoader.getNextVectors(batchSize, batch)) {
+        if (batch.empty()) break;
         progressBar.start_timer();
-        for (auto &vec : batch) {
-            const uint64_t external_id = vecNum;
-            hnsw.addPoint(external_id, vec.data(), 200);
-            vecNum++;
+
+        size_t startIdx = 0;
+        if (vecNum == 0) {
+            hnsw.addPoint(0, batch[0].data(), 200);
+            startIdx = 1;
         }
+
+        #pragma omp parallel for default(none) num_threads(2) schedule(dynamic, 64) shared(batch, hnsw, vecNum, startIdx)
+        for (size_t i = startIdx; i < batch.size(); ++i) {
+            const uint64_t external_id = vecNum + i;
+            hnsw.addPoint(external_id, batch[i].data(), 200);
+        }
+
+        vecNum += batch.size();
         progressBar.stop_timer();
         progressBar.update(vecNum);
     }
